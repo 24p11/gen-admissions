@@ -558,7 +558,9 @@ entièrement dans la période utile sont écrits. Elle écrit dans le dossier de
   contrôle que la commande affiche aussi à l'écran.
 
 La cellule ci-dessous lance la commande depuis le notebook, avec le même interpréteur
-Python que le noyau. Les sorties vont dans `<dossier_parametres>/simulations/<nom de la simulation>`
+Python que le noyau — ou, si le dossier de sortie contient déjà une simulation (faite ici ou en
+ligne de commande), la relit sans la refaire : pour diagnostiquer une simulation existante, mettez
+son nom dans `NOM_SIMULATION`. Les sorties vont dans `<dossier_parametres>/simulations/<nom de la simulation>`
 (donc dans `prod/`, hors git, pour des paramètres réels), ou dans `sorties/<nom>` à la racine du
 dépôt pour l'hôpital fictif — la même règle que la ligne de commande (`dossier_simulation`).
 Compter une trentaine de secondes pour un an ; `--sans-csv` l'accélère un peu.
@@ -571,13 +573,19 @@ from gen_admissions.extraction import dossier_simulation
 GRAINE, DUREE = 42, 365
 NOM_SIMULATION = f"{S['etablissement']}_g{GRAINE}"          # le dossier de sortie : <dossier_parametres>/simulations/<nom> (sorties/<nom> pour le fictif)
 SORTIE_SIM = dossier_simulation(DOSSIER, NOM_SIMULATION, RACINE)
+RELANCER = False                                            # True pour refaire une simulation déjà présente dans ce dossier
 
-commande = [sys.executable, "-m", "gen_admissions", str(DOSSIER), "--sortie", str(SORTIE_SIM), "--duree", str(DUREE), "--graine", str(GRAINE)]
-print(" ".join(commande), "\\n")
-res = subprocess.run(commande, cwd=RACINE, capture_output=True, text=True, encoding="utf-8")
-print(res.stdout[-6000:])                 # la fin : le tableau de contrôle et le bilan
-if res.returncode:
-    print(res.stderr[-3000:])
+# Pour diagnostiquer une simulation déjà faite (en ligne de commande, par exemple), il suffit de mettre son nom
+# dans NOM_SIMULATION : si le dossier contient déjà un resume.yaml, on ne relance rien, on le relit.
+if (SORTIE_SIM / "resume.yaml").exists() and not RELANCER:
+    print(f"simulation déjà présente dans {SORTIE_SIM} : on la relit (RELANCER = True pour la refaire)")
+else:
+    commande = [sys.executable, "-m", "gen_admissions", str(DOSSIER), "--sortie", str(SORTIE_SIM), "--duree", str(DUREE), "--graine", str(GRAINE)]
+    print(" ".join(commande), "\\n")
+    res = subprocess.run(commande, cwd=RACINE, capture_output=True, text=True, encoding="utf-8")
+    print(res.stdout[-6000:])             # la fin : le tableau de contrôle et le bilan
+    if res.returncode:
+        print(res.stderr[-3000:])
 """)
 
 md("""
